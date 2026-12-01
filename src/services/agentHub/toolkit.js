@@ -88,7 +88,11 @@ export function createToolkit({ server, ctx, policy, hub }) {
                 hub.logActivity({ ...base, project, args: clip(redactText(JSON.stringify(args)), 400), ok: false, code: err.code, error: clip(redactText(err.message), 300), ms: Date.now() - started });
                 const error = redactDeep({ code: err.code, message: err.message, hint: err.hint || null, retryable: err.retryable, details: err.details || null, operationId });
                 const text = `Error [${err.code}]: ${error.message}${error.hint ? `\nQué hacer: ${error.hint}` : ''}\nOperación: ${operationId}`;
-                return { content: [{ type: 'text', text }], structuredContent: { error }, isError: true, _meta: { operationId } };
+                // Con outputSchema, los clientes validan structuredContent también en errores: el error va en _meta
+                // y en el texto. Sin esquema se mantiene structuredContent.error (compatibilidad).
+                return output
+                    ? { content: [{ type: 'text', text }], isError: true, _meta: { operationId, 'arrive/error': error } }
+                    : { content: [{ type: 'text', text }], structuredContent: { error }, isError: true, _meta: { operationId, 'arrive/error': error } };
             }
         });
     }
@@ -108,7 +112,7 @@ export function createToolkit({ server, ctx, policy, hub }) {
             const message = `Permiso insuficiente: ${request.params.name} necesita ${perm[0]}:${perm[1]} y tu acceso es ${perm[0]}:${policy[perm[0]] || 'none'}.`;
             hub.logActivity({ opId: operationId, agent: ctx.agent, principal: ctx.principal || ctx.tokenId || null, tokenId: ctx.tokenId, tool: request.params.name, write: true, ok: false, code: 'PERMISSION_DENIED', error: message, ms: 0 });
             const hint = policy.clientScope === 'read' ? 'El cliente se autorizó solo con lectura; reconéctalo con escritura.' : 'Pide al administrador que amplíe el permiso en el panel de Agentes conectados.';
-            return { content: [{ type: 'text', text: `Error [PERMISSION_DENIED]: ${message}\nQué hacer: ${hint}` }], structuredContent: { error: { code: 'PERMISSION_DENIED', message, hint, retryable: false, operationId } }, isError: true };
+            return { content: [{ type: 'text', text: `Error [PERMISSION_DENIED]: ${message}\nQué hacer: ${hint}` }], structuredContent: { error: { code: 'PERMISSION_DENIED', message, hint, retryable: false, operationId } }, isError: true, _meta: { operationId, 'arrive/error': { code: 'PERMISSION_DENIED', message, hint, retryable: false, operationId } } };
         });
     }
 

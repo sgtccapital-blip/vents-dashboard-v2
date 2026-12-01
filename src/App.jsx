@@ -26,6 +26,8 @@ const WhatsAppAgent = lazy(() => import('./pages/WhatsAppAgent'));
 const MiSemana = lazy(() => import('./pages/MiSemana'));
 const Finanzas = lazy(() => import('./pages/Finanzas'));
 const AiOfficeHQ = lazy(() => import('./pages/AiOfficeHQ'));
+const DriveHub = lazy(() => import('./pages/DriveHub'));
+const CreativeStudio = lazy(() => import('./pages/CreativeStudio'));
 
 function ArriveRedirect() {
   const [searchParams] = useSearchParams();
@@ -97,11 +99,14 @@ function AppLayout() {
             <Route path="/workspace" element={<Workspace />} />
             <Route path="/content-hub" element={<MasterContentHub />} />
             <Route path="/creative-brief" element={<CreativeBrief />} />
+            <Route path="/creative-studio" element={<CreativeStudio />} />
             <Route path="/production-calendar" element={<ProductionCalendar />} />
             <Route path="/calendar" element={<MasterCalendar />} />
             <Route path="/eventos" element={<Eventos />} />
             <Route path="/eventos/:id" element={<EventoDetail />} />
             <Route path="/social" element={<SocialMedia />} />
+            <Route path="/drive" element={<DriveHub />} />
+            <Route path="/documentos" element={<Navigate to="/drive" replace />} />
             <Route path="/contactos" element={<Contactos />} />
             <Route path="/whatsapp-agent" element={<WhatsAppAgent />} />
             <Route path="/difusion" element={<WhatsAppAgent />} />

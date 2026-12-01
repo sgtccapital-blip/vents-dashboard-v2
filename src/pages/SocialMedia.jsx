@@ -240,6 +240,7 @@ export default function SocialMedia() {
         socialMedia, addSocialMedia, updateSocialMedia, 
         contentTasks, addContentTask, updateContentTask, deleteContentTask,
         events, updateEvent,
+        projects, updateProject,
         addActivity 
     } = useApp();
     const navigate = useNavigate();
@@ -320,7 +321,10 @@ export default function SocialMedia() {
 
     // ─── Accounts List ───
     const accounts = useMemo(() => socialMedia || [], [socialMedia]);
-    const eventsList = useMemo(() => events || [], [events]);
+    const eventsList = useMemo(() => [
+        ...(events || []).map(e => ({ ...e, entityKind: 'event', icon: e.icon || '🍸' })),
+        ...(projects || []).map(p => ({ ...p, entityKind: 'project', icon: p.icon || '🚀' }))
+    ], [events, projects]);
 
     // Calculate aggregated metrics
     const totalAudience = useMemo(() => {
@@ -739,20 +743,82 @@ export default function SocialMedia() {
         setShowAccountModal(true);
     };
 
-    const handleSaveAccount = (e) => {
+    const handleSaveAccount = async (e) => {
         e.preventDefault();
         if (!accountFormData.handler.trim()) return;
 
+        const targetAccId = editingAccount ? editingAccount.id : `social-${Date.now()}`;
+        const oldLinked = editingAccount ? (editingAccount.linkedEventIds || []) : [];
+        const newLinked = accountFormData.linkedEventIds || [];
+
         if (editingAccount) {
-            updateSocialMedia(editingAccount.id, accountFormData);
+            await updateSocialMedia(editingAccount.id, accountFormData);
         } else {
             const newAcc = {
                 ...accountFormData,
-                id: `social-${Date.now()}`,
+                id: targetAccId,
                 metrics: { growth: '+100', engagement: '5.5%', clicks: '200', views: '5K' }
             };
-            addSocialMedia(newAcc);
+            await addSocialMedia(newAcc);
         }
+
+        // Sincronización bidireccional con eventos y proyectos
+        // 1. Vincular a eventos/proyectos nuevos
+        for (const evId of newLinked) {
+            if (!oldLinked.includes(evId)) {
+                const targetEv = (events || []).find(ev => ev.id === evId);
+                if (targetEv && updateEvent) {
+                    const existing = targetEv.socialAccountIds || [];
+                    if (!existing.includes(targetAccId)) {
+                        await updateEvent(targetEv.id, {
+                            socialAccountIds: [...existing, targetAccId],
+                            socialAccountId: targetEv.socialAccountId || targetAccId
+                        });
+                    }
+                } else {
+                    const targetProj = (projects || []).find(p => p.id === evId);
+                    if (targetProj && updateProject) {
+                        const existing = targetProj.socialAccountIds || [];
+                        if (!existing.includes(targetAccId)) {
+                            await updateProject(targetProj.id, {
+                                socialAccountIds: [...existing, targetAccId],
+                                socialAccountId: targetProj.socialAccountId || targetAccId
+                            });
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Desvincular de eventos/proyectos removidos
+        for (const evId of oldLinked) {
+            if (!newLinked.includes(evId)) {
+                const targetEv = (events || []).find(ev => ev.id === evId);
+                if (targetEv && updateEvent) {
+                    const existing = targetEv.socialAccountIds || [];
+                    if (existing.includes(targetAccId)) {
+                        const next = existing.filter(id => id !== targetAccId);
+                        await updateEvent(targetEv.id, {
+                            socialAccountIds: next,
+                            socialAccountId: targetEv.socialAccountId === targetAccId ? (next[0] || null) : targetEv.socialAccountId
+                        });
+                    }
+                } else {
+                    const targetProj = (projects || []).find(p => p.id === evId);
+                    if (targetProj && updateProject) {
+                        const existing = targetProj.socialAccountIds || [];
+                        if (existing.includes(targetAccId)) {
+                            const next = existing.filter(id => id !== targetAccId);
+                            await updateProject(targetProj.id, {
+                                socialAccountIds: next,
+                                socialAccountId: targetProj.socialAccountId === targetAccId ? (next[0] || null) : targetProj.socialAccountId
+                            });
+                        }
+                    }
+                }
+            }
+        }
+
         setShowAccountModal(false);
     };
 
@@ -1954,17 +2020,39 @@ export default function SocialMedia() {
                                     {(() => {
                                         const linkedEvents = eventsList.filter(ev => 
                                             (activeAccount.linkedEventIds || []).includes(ev.id) ||
+                                            (ev.socialAccountIds || []).includes(activeAccount.id) ||
+                                            ev.socialAccountId === activeAccount.id ||
                                             (ev.name.toLowerCase().includes(activeAccount.handler.replace('@', '').toLowerCase().split('.')[0]))
                                         );
-                                        if (linkedEvents.length === 0) return null;
                                         return (
-                                            <div className="account-hero-events-row">
-                                                <span style={{ fontSize: '10px', color: 'var(--se-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Venues & Eventos:</span>
-                                                {linkedEvents.map(ev => (
-                                                    <span key={ev.id} className="account-hero-event-chip">
-                                                        {ev.icon || '🍸'} {ev.name}
-                                                    </span>
-                                                ))}
+                                            <div className="account-hero-events-row" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+                                                <span style={{ fontSize: '10px', color: 'var(--se-muted)', fontWeight: 700, textTransform: 'uppercase' }}>Eventos & Proyectos:</span>
+                                                {linkedEvents.length === 0 ? (
+                                                    <span style={{ fontSize: '11px', color: 'var(--text-tertiary)', fontStyle: 'italic' }}>Sin asignar</span>
+                                                ) : (
+                                                    linkedEvents.map(ev => (
+                                                        <span 
+                                                            key={ev.id} 
+                                                            className="account-hero-event-chip"
+                                                            style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                                                            onClick={() => navigate(`/eventos/${ev.id}?tab=redes`)}
+                                                            title="Ver detalles y sección de redes de este evento/proyecto"
+                                                        >
+                                                            {ev.icon || (ev.entityKind === 'project' ? '🚀' : '🍸')} {ev.name} ↗
+                                                        </span>
+                                                    ))
+                                                )}
+                                                <button 
+                                                    type="button"
+                                                    style={{ border: 'none', background: 'rgba(255,255,255,0.08)', borderRadius: '12px', padding: '2px 8px', fontSize: '11px', color: 'var(--text-secondary)', cursor: 'pointer' }}
+                                                    onClick={() => {
+                                                        setEditingAccount(activeAccount);
+                                                        setAccountFormData({ ...activeAccount, linkedEventIds: activeAccount.linkedEventIds || [] });
+                                                        setShowAccountModal(true);
+                                                    }}
+                                                >
+                                                    + Asignar
+                                                </button>
                                             </div>
                                         );
                                     })()}
@@ -3147,6 +3235,39 @@ export default function SocialMedia() {
                                         value={accountFormData.description}
                                         onChange={(e) => setAccountFormData({ ...accountFormData, description: e.target.value })}
                                     />
+                                </div>
+
+                                <div className="social-field full">
+                                    <label>Eventos y Proyectos Asignados</label>
+                                    <p style={{ fontSize: '11px', color: 'var(--text-tertiary)', margin: '0 0 8px' }}>
+                                        Vincula esta cuenta a los eventos o proyectos correspondientes. La parrilla, artes y contenidos se conectarán automáticamente en ambas secciones.
+                                    </p>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '8px', maxHeight: '160px', overflowY: 'auto', padding: '6px', border: '1px solid var(--border-subtle)', borderRadius: '8px', background: 'var(--bg-base)' }}>
+                                        {eventsList.map(ev => {
+                                            const isLinked = (accountFormData.linkedEventIds || []).includes(ev.id);
+                                            return (
+                                                <label key={ev.id} style={{
+                                                    display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 10px',
+                                                    borderRadius: '6px', background: isLinked ? 'rgba(99,102,241,0.15)' : 'transparent',
+                                                    border: `1px solid ${isLinked ? '#6366f1' : 'transparent'}`,
+                                                    cursor: 'pointer', fontSize: '12px'
+                                                }}>
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={isLinked}
+                                                        onChange={(e) => {
+                                                            const cur = accountFormData.linkedEventIds || [];
+                                                            const next = e.target.checked ? [...cur, ev.id] : cur.filter(id => id !== ev.id);
+                                                            setAccountFormData({ ...accountFormData, linkedEventIds: next });
+                                                        }}
+                                                    />
+                                                    <span style={{ fontSize: '14px' }}>{ev.icon || (ev.entityKind === 'project' ? '🚀' : '🍸')}</span>
+                                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ev.name}</span>
+                                                    {ev.entityKind === 'project' && <span style={{ fontSize: '9px', background: 'rgba(255,255,255,0.1)', padding: '1px 4px', borderRadius: '4px' }}>PROY</span>}
+                                                </label>
+                                            );
+                                        })}
+                                    </div>
                                 </div>
                             </div>
 

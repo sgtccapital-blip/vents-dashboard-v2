@@ -192,6 +192,7 @@ export default function Eventos() {
     const {
         events, addEvent, updateEvent, deleteEvent, reorderEvents,
         projects, addProject, updateProject, deleteProject, reorderProjects,
+        socialMedia, updateSocialMedia,
         triggerOpenClawAction, openclawLogs
     } = useApp();
     const navigate = useNavigate();
@@ -220,6 +221,8 @@ export default function Eventos() {
         color: PROJECT_AND_EVENT_TEMPLATES.project_software.color,
         icon: PROJECT_AND_EVENT_TEMPLATES.project_software.icon,
         driveFolderId: '',
+        socialAccountIds: [],
+        socialAccountId: '',
         agenda: PROJECT_AND_EVENT_TEMPLATES.project_software.defaultAgenda,
         requirements: PROJECT_AND_EVENT_TEMPLATES.project_software.defaultRequirements,
         milestones: PROJECT_AND_EVENT_TEMPLATES.project_software.defaultMilestones
@@ -367,6 +370,8 @@ export default function Eventos() {
                 templateKey: tmplKey,
                 category: item.category || (item.entityKind === 'project' ? 'project' : 'event'),
                 techStackText: Array.isArray(item.techStack) ? item.techStack.join(', ') : (item.techStack || ''),
+                socialAccountIds: Array.isArray(item.socialAccountIds) ? [...item.socialAccountIds] : (item.socialAccountId ? [item.socialAccountId] : []),
+                socialAccountId: item.socialAccountId || '',
                 agenda: item.agenda ? JSON.parse(JSON.stringify(item.agenda)) : [],
                 requirements: item.requirements ? JSON.parse(JSON.stringify(item.requirements)) : [],
                 milestones: item.milestones ? JSON.parse(JSON.stringify(item.milestones)) : []
@@ -409,6 +414,9 @@ export default function Eventos() {
             organizer: form.leadAgent || form.organizer || 'OpenClaw Super Agent'
         };
 
+        const newId = `${form.category === 'project' ? 'proj' : 'ev'}-${Date.now()}`;
+        const targetEntityId = editingEntity ? editingEntity.id : newId;
+
         if (editingEntity) {
             if (form.category === 'project' || syncedEntity.entityKind === 'project') {
                 updateProject(editingEntity.id, syncedEntity);
@@ -416,7 +424,6 @@ export default function Eventos() {
                 updateEvent(editingEntity.id, syncedEntity);
             }
         } else {
-            const newId = `${form.category === 'project' ? 'proj' : 'ev'}-${Date.now()}`;
             const newItem = { id: newId, ...syncedEntity };
             if (form.category === 'project') {
                 addProject(newItem);
@@ -424,6 +431,37 @@ export default function Eventos() {
                 addEvent(newItem);
             }
         }
+
+        // Sincronización bidireccional con cuentas de redes sociales
+        if (updateSocialMedia && Array.isArray(socialMedia)) {
+            const newAccIds = form.socialAccountIds || [];
+            const oldAccIds = editingEntity ? (editingEntity.socialAccountIds || (editingEntity.socialAccountId ? [editingEntity.socialAccountId] : [])) : [];
+
+            for (const accId of newAccIds) {
+                if (!oldAccIds.includes(accId)) {
+                    const acc = socialMedia.find(a => a.id === accId);
+                    if (acc) {
+                        const cur = acc.linkedEventIds || [];
+                        if (!cur.includes(targetEntityId)) {
+                            updateSocialMedia(acc.id, { linkedEventIds: [...cur, targetEntityId] });
+                        }
+                    }
+                }
+            }
+
+            for (const accId of oldAccIds) {
+                if (!newAccIds.includes(accId)) {
+                    const acc = socialMedia.find(a => a.id === accId);
+                    if (acc) {
+                        const cur = acc.linkedEventIds || [];
+                        if (cur.includes(targetEntityId)) {
+                            updateSocialMedia(acc.id, { linkedEventIds: cur.filter(eId => eId !== targetEntityId) });
+                        }
+                    }
+                }
+            }
+        }
+
         setShowModal(false);
     };
 
@@ -910,6 +948,47 @@ export default function Eventos() {
                                     <input className="form-input" placeholder="Ej: Casco Antiguo, Calle 3ra" value={form.location} onChange={e => setForm({ ...form, location: e.target.value })} />
                                 </div>
                             )}
+
+                            <ModalDivider />
+
+                            {/* ── CUENTAS DE REDES SOCIALES ── */}
+                            <ModalSectionLabel>5. Cuentas de Redes Sociales Vinculadas</ModalSectionLabel>
+                            <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '10px' }}>
+                                Selecciona qué cuentas oficiales gestionan el contenido y parrilla de este {form.category === 'project' ? 'proyecto' : 'evento'}:
+                            </p>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '8px', maxHeight: '160px', overflowY: 'auto', padding: '6px', border: '1px solid var(--border-subtle)', borderRadius: '8px', background: 'var(--bg-base)', marginBottom: '16px' }}>
+                                {(socialMedia || []).map(acc => {
+                                    const isChecked = (form.socialAccountIds || []).includes(acc.id) || form.socialAccountId === acc.id;
+                                    return (
+                                        <label key={acc.id} style={{
+                                            display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 10px',
+                                            borderRadius: '6px', background: isChecked ? 'rgba(225,48,108,0.14)' : 'rgba(255,255,255,0.02)',
+                                            border: `1px solid ${isChecked ? '#E1306C' : 'transparent'}`,
+                                            cursor: 'pointer', fontSize: '12px'
+                                        }}>
+                                            <input
+                                                type="checkbox"
+                                                checked={isChecked}
+                                                onChange={e => {
+                                                    const cur = form.socialAccountIds || [];
+                                                    const next = e.target.checked
+                                                        ? [...cur, acc.id]
+                                                        : cur.filter(x => x !== acc.id);
+                                                    setForm({
+                                                        ...form,
+                                                        socialAccountIds: next,
+                                                        socialAccountId: next.includes(form.socialAccountId) ? form.socialAccountId : (next[0] || '')
+                                                    });
+                                                }}
+                                            />
+                                            <div style={{ overflow: 'hidden' }}>
+                                                <div style={{ fontWeight: 600, color: isChecked ? '#fff' : 'var(--text-primary)', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{acc.handler}</div>
+                                                <div style={{ fontSize: '10px', color: 'var(--text-tertiary)' }}>{acc.platform} · {acc.followers || '0'}</div>
+                                            </div>
+                                        </label>
+                                    );
+                                })}
+                            </div>
                         </div>
 
                         <div className="modal-footer">

@@ -239,8 +239,10 @@ export default function EventoDetail() {
         description: '', color: '#8b5cf6', icon: '📅',
         organizer: '', contactPerson: '', phone: '', email: '',
         notes: '', driveFolderId: '',
+        socialAccountIds: [], socialAccountId: '',
     };
     const [form, setForm] = useState(emptyForm);
+    const [showAccountAssigner, setShowAccountAssigner] = useState(false);
 
     if (!event) {
         return (
@@ -260,14 +262,85 @@ export default function EventoDetail() {
     const color = event.color || '#8b5cf6';
 
     const openEditModal = () => {
-        setForm({ ...emptyForm, ...event });
+        setForm({
+            ...emptyForm,
+            ...event,
+            socialAccountIds: Array.isArray(event.socialAccountIds)
+                ? [...event.socialAccountIds]
+                : (event.socialAccountId ? [event.socialAccountId] : []),
+            socialAccountId: event.socialAccountId || ''
+        });
         setShowModal(true);
     };
 
-    const saveEvent = () => {
+    const saveEvent = async () => {
         if (!form.name.trim()) return;
-        updateEvent(event.id, form);
+        const oldIds = Array.isArray(event.socialAccountIds)
+            ? event.socialAccountIds
+            : (event.socialAccountId ? [event.socialAccountId] : []);
+        const newIds = form.socialAccountIds || [];
+
+        await updateEvent(event.id, form);
+
+        // Sincronización bidireccional con cuentas de redes sociales
+        if (updateSocialMedia && Array.isArray(socialMedia)) {
+            for (const accId of newIds) {
+                if (!oldIds.includes(accId)) {
+                    const acc = socialMedia.find(a => a.id === accId);
+                    if (acc) {
+                        const cur = acc.linkedEventIds || [];
+                        if (!cur.includes(event.id)) {
+                            await updateSocialMedia(acc.id, { linkedEventIds: [...cur, event.id] });
+                        }
+                    }
+                }
+            }
+            for (const accId of oldIds) {
+                if (!newIds.includes(accId)) {
+                    const acc = socialMedia.find(a => a.id === accId);
+                    if (acc) {
+                        const cur = acc.linkedEventIds || [];
+                        if (cur.includes(event.id)) {
+                            await updateSocialMedia(acc.id, { linkedEventIds: cur.filter(eId => eId !== event.id) });
+                        }
+                    }
+                }
+            }
+        }
         setShowModal(false);
+    };
+
+    const handleToggleSocialAccount = async (targetAccountId) => {
+        const curIds = Array.isArray(event.socialAccountIds)
+            ? [...event.socialAccountIds]
+            : (event.socialAccountId ? [event.socialAccountId] : []);
+        const isLinked = curIds.includes(targetAccountId);
+        const updatedIds = isLinked
+            ? curIds.filter(id => id !== targetAccountId)
+            : [...curIds, targetAccountId];
+        const newPrimary = updatedIds.length > 0
+            ? (event.socialAccountId && updatedIds.includes(event.socialAccountId) ? event.socialAccountId : updatedIds[0])
+            : null;
+
+        await updateEvent(event.id, {
+            socialAccountIds: updatedIds,
+            socialAccountId: newPrimary
+        });
+
+        if (updateSocialMedia && Array.isArray(socialMedia)) {
+            const acc = socialMedia.find(a => a.id === targetAccountId);
+            if (acc) {
+                const curLinked = acc.linkedEventIds || [];
+                const nextLinked = isLinked
+                    ? curLinked.filter(eId => eId !== event.id)
+                    : (curLinked.includes(event.id) ? curLinked : [...curLinked, event.id]);
+                await updateSocialMedia(targetAccountId, { linkedEventIds: nextLinked });
+            }
+        }
+    };
+
+    const handleSetPrimarySocialAccount = async (targetAccountId) => {
+        await updateEvent(event.id, { socialAccountId: targetAccountId });
     };
 
     // === Nightclub Methods ===
@@ -901,6 +974,7 @@ export default function EventoDetail() {
         { id: 'proj_overview', label: 'Visión General', icon: LayoutDashboard },
         { id: 'proj_roadmap', label: 'Roadmap & Hitos', icon: Milestone },
         { id: 'tareas', label: 'Sprints & Tareas', icon: ListTodo },
+        { id: 'redes', label: 'Redes & Contenido', icon: Share2 },
         { id: 'proj_openclaw', label: 'OpenClaw AI Terminal', icon: Bot },
         { id: 'proj_docs', label: 'Docs & Entregables', icon: FileText },
         { id: 'masterplan', label: 'Master Plan', icon: Target },
@@ -2801,7 +2875,7 @@ export default function EventoDetail() {
                                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px', borderRadius: '10px', background: 'rgba(255,255,255,0.03)', border: '1px solid var(--border-subtle)' }}>
                                             <div>
                                                 <div style={{ fontWeight: 600, fontSize: '14px' }}>Meta Graph API (Instagram & FB)</div>
-                                                <div style={{ fontSize: '12px', color: 'var(--accent-green)' }}>● Conectado (@212club.pa)</div>
+                                                <div style={{ fontSize: '12px', color: 'var(--accent-green)' }}>● Conectado ({(socialMedia || []).find(a => (a.linkedEventIds || []).includes(event.id) || (event.socialAccountIds || []).includes(a.id))?.handler || (event.name ? `@${event.name.toLowerCase().replace(/[^a-z0-9]/g, '')}` : '@cuenta')})</div>
                                             </div>
                                             <button className="btn btn-secondary" style={{ fontSize: '11px' }}>Configurar</button>
                                         </div>
@@ -4193,10 +4267,18 @@ export default function EventoDetail() {
             )}
 
             {activeTab === 'redes' && (() => {
-                const eventSocialAccounts = (socialMedia || []).filter(a => (a.linkedEventIds || []).includes(event.id));
+                const eventSocialAccounts = (socialMedia || []).filter(a => 
+                    (event.socialAccountIds || []).includes(a.id) ||
+                    (event.socialAccountId && a.id === event.socialAccountId) ||
+                    (a.linkedEventIds || []).includes(event.id)
+                );
+
+                const primaryAccountId = event.socialAccountId || (eventSocialAccounts[0]?.id || null);
+                const activeAccount = eventSocialAccounts.find(a => a.id === primaryAccountId) || eventSocialAccounts[0] || null;
+                const activeAccountDisplay = activeAccount ? activeAccount.handler : (event.name ? `@${event.name.toLowerCase().replace(/[^a-z0-9]/g, '')}` : '@cuenta');
 
                 const addArtForAccount = (accountId) => {
-                    setEditingArt({ id: `art-${Date.now()}`, accountId, title: '', description: '', references: '', imageUrl: '', type: 'Post', format: '1080x1080', status: 'Pendiente' });
+                    setEditingArt({ id: `art-${Date.now()}`, accountId: accountId || activeAccount?.id || 'acc-default', title: '', description: '', references: '', imageUrl: '', type: 'Post', format: '1080x1080', status: 'Pendiente' });
                 };
 
                 const allArtes = event.artes || [
@@ -4207,8 +4289,8 @@ export default function EventoDetail() {
                 ];
 
                 const calendarAccounts = eventSocialAccounts.length > 0
-                    ? eventSocialAccounts.map(a => ({ id: a.id, handler: a.handler, platform: a.platform, companyId: a.companyId }))
-                    : [{ id: 'acc-default', handler: '@212club.pa', platform: 'Instagram', companyId: 'cmp-1' }];
+                    ? eventSocialAccounts.map(a => ({ id: a.id, handler: a.handler, platform: a.platform, companyId: a.companyId, dna: a.dna }))
+                    : [{ id: `acc-auto-${event.id}`, handler: activeAccountDisplay, platform: 'Instagram', companyId: 'cmp-1' }];
 
                 const contentCalendar = event.contentCalendar || [];
                 const totalPosts = contentCalendar.length || 8;
@@ -4221,12 +4303,166 @@ export default function EventoDetail() {
 
                 return (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                        {/* ── CUENTAS DE REDES ASIGNADAS PANEL ── */}
+                        <div className="card" style={{ padding: '20px', background: 'linear-gradient(135deg, rgba(225,48,108,0.08), rgba(99,102,241,0.06), var(--bg-surface))', border: '1px solid rgba(225,48,108,0.25)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px', marginBottom: '16px' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                    <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'linear-gradient(135deg, #E1306C, #833ab4)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', boxShadow: '0 4px 12px rgba(225,48,108,0.3)' }}>
+                                        <Share2 size={18} />
+                                    </div>
+                                    <div>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                            <h4 style={{ margin: 0, fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                                                Cuentas de Redes Sociales Asignadas
+                                            </h4>
+                                            <span style={{ fontSize: '11px', padding: '2px 8px', borderRadius: '12px', background: eventSocialAccounts.length > 0 ? 'rgba(34,197,94,0.18)' : 'rgba(239,68,68,0.18)', color: eventSocialAccounts.length > 0 ? '#4ade80' : '#f87171', fontWeight: 700 }}>
+                                                {eventSocialAccounts.length} {eventSocialAccounts.length === 1 ? 'cuenta vinculada' : 'cuentas vinculadas'}
+                                            </span>
+                                        </div>
+                                        <p style={{ margin: '3px 0 0', fontSize: '12px', color: 'var(--text-secondary)' }}>
+                                            Vincula las cuentas oficiales que alimentan la parrilla de contenidos, artes y campañas. Sincronizado bidireccionalmente con la sección de Redes Sociales.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <button 
+                                        className="btn btn-secondary" 
+                                        style={{ fontSize: '12px', padding: '6px 12px', display: 'flex', alignItems: 'center', gap: '6px', borderColor: showAccountAssigner ? '#E1306C' : undefined, color: showAccountAssigner ? '#E1306C' : undefined }}
+                                        onClick={() => setShowAccountAssigner(!showAccountAssigner)}
+                                    >
+                                        <Edit3 size={13} /> {showAccountAssigner ? 'Cerrar Selector' : 'Asignar / Cambiar Cuentas'}
+                                    </button>
+                                    <button 
+                                        className="btn btn-ghost" 
+                                        style={{ fontSize: '12px', padding: '6px 12px', display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--accent-primary)' }}
+                                        onClick={() => navigate('/social-media')}
+                                    >
+                                        <ExternalLink size={13} /> Ir a Redes Sociales
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* ASSIGNED ACCOUNTS LIST */}
+                            {eventSocialAccounts.length === 0 ? (
+                                <div style={{ padding: '16px', borderRadius: '10px', background: 'rgba(239,68,68,0.06)', border: '1px dashed rgba(239,68,68,0.3)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
+                                    <div>
+                                        <div style={{ fontWeight: 600, fontSize: '13px', color: '#f87171' }}>⚠️ Sin cuentas de redes asignadas a este {isProjectEntity ? 'proyecto' : 'evento'}</div>
+                                        <div style={{ fontSize: '12px', color: 'var(--text-tertiary)', marginTop: '2px' }}>Asigna una cuenta oficial para que la parrilla, artes y copys se asocien automáticamente a su identidad de marca.</div>
+                                    </div>
+                                    <button 
+                                        className="btn btn-primary" 
+                                        style={{ fontSize: '11px', padding: '6px 14px', background: '#E1306C', borderColor: '#E1306C' }}
+                                        onClick={() => setShowAccountAssigner(true)}
+                                    >
+                                        + Asignar Cuenta Ahora
+                                    </button>
+                                </div>
+                            ) : (
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '12px' }}>
+                                    {eventSocialAccounts.map(acc => {
+                                        const isPrimary = acc.id === primaryAccountId;
+                                        return (
+                                            <div key={acc.id} style={{
+                                                padding: '12px 14px', borderRadius: '10px',
+                                                background: isPrimary ? 'rgba(225,48,108,0.12)' : 'var(--bg-base)',
+                                                border: `1px solid ${isPrimary ? '#E1306C' : 'var(--border-subtle)'}`,
+                                                display: 'flex', flexDirection: 'column', gap: '8px',
+                                                position: 'relative', transition: 'all 0.15s'
+                                            }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                        <Instagram size={15} color="#E1306C" />
+                                                        <span style={{ fontWeight: 700, fontSize: '13px', color: 'var(--text-primary)' }}>{acc.handler}</span>
+                                                    </div>
+                                                    <span style={{
+                                                        fontSize: '10px', fontWeight: 700, padding: '2px 6px', borderRadius: '4px',
+                                                        background: isPrimary ? '#E1306C' : 'rgba(255,255,255,0.08)',
+                                                        color: isPrimary ? '#fff' : 'var(--text-tertiary)'
+                                                    }}>
+                                                        {isPrimary ? '⭐ Principal' : acc.platform || 'Social'}
+                                                    </span>
+                                                </div>
+
+                                                <div style={{ fontSize: '11px', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between' }}>
+                                                    <span>{acc.type || 'Público'}</span>
+                                                    <span style={{ fontWeight: 600 }}>{acc.followers || '0'} seguidores</span>
+                                                </div>
+
+                                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: '6px', borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+                                                    {!isPrimary ? (
+                                                        <button 
+                                                            style={{ border: 'none', background: 'transparent', color: '#6366f1', fontSize: '11px', cursor: 'pointer', padding: 0, fontWeight: 600 }}
+                                                            onClick={() => handleSetPrimarySocialAccount(acc.id)}
+                                                        >
+                                                            Hacer Principal
+                                                        </button>
+                                                    ) : <span style={{ fontSize: '11px', color: '#E1306C', fontWeight: 600 }}>Activa para parrilla</span>}
+                                                    <button 
+                                                        style={{ border: 'none', background: 'transparent', color: '#ef4444', fontSize: '11px', cursor: 'pointer', padding: 0, fontWeight: 500 }}
+                                                        onClick={() => handleToggleSocialAccount(acc.id)}
+                                                        title="Desvincular esta cuenta"
+                                                    >
+                                                        Desvincular
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
+
+                            {/* INLINE ACCOUNT ASSIGNER DRAWER */}
+                            {showAccountAssigner && (
+                                <div style={{ marginTop: '16px', padding: '16px', borderRadius: '10px', background: 'var(--bg-base)', border: '1px solid var(--border-default)', animation: 'slideInDown 0.2s ease' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                                        <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                            Seleccionar Cuentas de Redes para Vincular
+                                        </div>
+                                        <button className="btn btn-ghost" style={{ padding: '2px 8px', fontSize: '11px' }} onClick={() => setShowAccountAssigner(false)}>
+                                            Listo
+                                        </button>
+                                    </div>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '8px' }}>
+                                        {(socialMedia || []).map(acc => {
+                                            const isLinked = eventSocialAccounts.some(a => a.id === acc.id);
+                                            return (
+                                                <div 
+                                                    key={acc.id}
+                                                    onClick={() => handleToggleSocialAccount(acc.id)}
+                                                    style={{
+                                                        padding: '10px 12px', borderRadius: '8px', cursor: 'pointer',
+                                                        background: isLinked ? 'rgba(225,48,108,0.15)' : 'rgba(255,255,255,0.02)',
+                                                        border: `1px solid ${isLinked ? '#E1306C' : 'var(--border-subtle)'}`,
+                                                        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                                                        transition: 'all 0.15s'
+                                                    }}
+                                                >
+                                                    <div>
+                                                        <div style={{ fontWeight: 600, fontSize: '12px', color: isLinked ? '#fff' : 'var(--text-primary)' }}>{acc.handler}</div>
+                                                        <div style={{ fontSize: '10px', color: 'var(--text-tertiary)' }}>{acc.platform} · {acc.followers || '0'}</div>
+                                                    </div>
+                                                    <span style={{
+                                                        padding: '2px 8px', borderRadius: '6px', fontSize: '10px', fontWeight: 700,
+                                                        background: isLinked ? '#E1306C' : 'rgba(255,255,255,0.08)',
+                                                        color: isLinked ? '#fff' : 'var(--text-tertiary)'
+                                                    }}>
+                                                        {isLinked ? '✓ Vinculada' : '+ Vincular'}
+                                                    </span>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
                         {/* KPI METRICS SUMMARY ROW */}
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px' }}>
                             <div className="card" style={{ padding: '16px', background: 'linear-gradient(135deg, rgba(225,48,108,0.12), var(--bg-surface))', borderLeft: '4px solid #E1306C' }}>
                                 <div style={{ fontSize: '11px', color: 'var(--text-tertiary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Parrilla Semanal</div>
                                 <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)', marginTop: '4px' }}>{totalPosts} Posts</div>
-                                <div style={{ fontSize: '11px', color: '#E1306C', marginTop: '4px', fontWeight: 600 }}>@212club.pa planificados</div>
+                                <div style={{ fontSize: '11px', color: '#E1306C', marginTop: '4px', fontWeight: 600 }}>{activeAccountDisplay} planificados</div>
                             </div>
                             <div className="card" style={{ padding: '16px', background: 'linear-gradient(135deg, rgba(34,197,94,0.12), var(--bg-surface))', borderLeft: '4px solid #22c55e' }}>
                                 <div style={{ fontSize: '11px', color: 'var(--text-tertiary)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px' }}>Artes Aprobados</div>
@@ -4256,7 +4492,7 @@ export default function EventoDetail() {
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                                     <CalendarDays size={20} color="#E1306C" />
                                     <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                                        📅 Calendario Semanal de Publicaciones & Parrilla de Contenidos (@212club.pa)
+                                        📅 Calendario Semanal de Publicaciones & Parrilla de Contenidos ({activeAccountDisplay})
                                     </span>
                                 </div>
                                 <span style={{ fontSize: '11px', padding: '4px 12px', borderRadius: '6px', background: 'rgba(225,48,108,0.18)', color: '#E1306C', fontWeight: 700 }}>
@@ -4282,7 +4518,7 @@ export default function EventoDetail() {
                                         🎨 Artes Gráficos & Material Visual ({allArtes.length})
                                     </h4>
                                     <p style={{ margin: '4px 0 0', fontSize: '12px', color: 'var(--text-secondary)' }}>
-                                        Flyers, Lineups, Reels y material listo para publicar en las redes del club (@212club.pa)
+                                        Flyers, Lineups, Reels y material listo para publicar en las redes ({activeAccountDisplay})
                                     </p>
                                 </div>
 
@@ -4303,7 +4539,7 @@ export default function EventoDetail() {
                                     </div>
 
                                     <button className="btn btn-primary" style={{ fontSize: '12px', padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '6px', background: '#E1306C', borderColor: '#E1306C' }}
-                                        onClick={() => addArtForAccount('acc-default')}>
+                                        onClick={() => addArtForAccount(activeAccount?.id || calendarAccounts[0]?.id)}>
                                         <Plus size={14} /> Subir Arte / Flyer
                                     </button>
                                 </div>
@@ -4366,7 +4602,7 @@ export default function EventoDetail() {
                                     aspectRatio: '1/1', cursor: 'pointer', color: 'var(--text-tertiary)', transition: 'all 0.2s',
                                     minHeight: '160px', background: 'rgba(255,255,255,0.01)'
                                 }}
-                                    onClick={() => addArtForAccount('acc-default')}
+                                    onClick={() => addArtForAccount(activeAccount?.id || calendarAccounts[0]?.id)}
                                     onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#E1306C'; e.currentTarget.style.color = '#E1306C'; }}
                                     onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--border-subtle)'; e.currentTarget.style.color = 'var(--text-tertiary)'; }}
                                 >
@@ -4572,6 +4808,49 @@ export default function EventoDetail() {
                                     <FolderOpen size={13} style={{ color: '#4285f4' }} /> Enlace a la carpeta del evento
                                 </label>
                                 <input className="form-input" placeholder="https://drive.google.com/..." value={form.driveFolderId || ''} onChange={e => setForm({ ...form, driveFolderId: e.target.value })} />
+                            </div>
+
+                            <div style={{ height: '1px', background: 'var(--border-subtle)', margin: '20px 0' }} />
+
+                            {/* ── CUENTAS DE REDES SOCIALES ── */}
+                            <div style={{ fontSize: '11px', fontWeight: '600', color: 'var(--text-tertiary)', marginBottom: '8px', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                                Cuentas de Redes Sociales Vinculadas
+                            </div>
+                            <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '10px' }}>
+                                Selecciona qué perfiles de redes sociales gestionan la comunicación y la parrilla de este {isProjectEntity ? 'proyecto' : 'evento'}:
+                            </p>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: '8px', maxHeight: '180px', overflowY: 'auto', padding: '4px', border: '1px solid var(--border-subtle)', borderRadius: '8px', background: 'var(--bg-base)' }}>
+                                {(socialMedia || []).map(acc => {
+                                    const isChecked = (form.socialAccountIds || []).includes(acc.id) || form.socialAccountId === acc.id;
+                                    return (
+                                        <label key={acc.id} style={{
+                                            display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 10px',
+                                            borderRadius: '6px', background: isChecked ? 'rgba(225,48,108,0.14)' : 'rgba(255,255,255,0.02)',
+                                            border: `1px solid ${isChecked ? '#E1306C' : 'transparent'}`,
+                                            cursor: 'pointer', fontSize: '12px'
+                                        }}>
+                                            <input
+                                                type="checkbox"
+                                                checked={isChecked}
+                                                onChange={e => {
+                                                    const cur = form.socialAccountIds || [];
+                                                    const next = e.target.checked
+                                                        ? [...cur, acc.id]
+                                                        : cur.filter(x => x !== acc.id);
+                                                    setForm({
+                                                        ...form,
+                                                        socialAccountIds: next,
+                                                        socialAccountId: next.includes(form.socialAccountId) ? form.socialAccountId : (next[0] || '')
+                                                    });
+                                                }}
+                                            />
+                                            <div style={{ overflow: 'hidden' }}>
+                                                <div style={{ fontWeight: 600, color: isChecked ? '#fff' : 'var(--text-primary)', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{acc.handler}</div>
+                                                <div style={{ fontSize: '10px', color: 'var(--text-tertiary)' }}>{acc.platform} · {acc.followers || '0'}</div>
+                                            </div>
+                                        </label>
+                                    );
+                                })}
                             </div>
 
                             <div style={{ height: '1px', background: 'var(--border-subtle)', margin: '20px 0' }} />

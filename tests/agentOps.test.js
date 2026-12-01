@@ -82,7 +82,9 @@ async function connect(token) {
 }
 async function call(client, name, args = {}) {
     const r = await client.callTool({ name, arguments: args });
-    return { ...r, data: r.structuredContent || JSON.parse(r.content?.[0]?.text || '{}'), text: r.content?.map(c => c.text).join('\n') || '' };
+    const text = r.content?.map(c => c.text).join('\n') || '';
+    const data = r.structuredContent || (r._meta?.['arrive/error'] ? { error: r._meta['arrive/error'] } : JSON.parse(r.content?.[0]?.text || '{}'));
+    return { ...r, data, text };
 }
 async function waitJob(client, id, final = ['succeeded', 'failed', 'cancelled', 'timed_out', 'interrupted'], ms = 60000) {
     const end = Date.now() + ms;
@@ -197,6 +199,20 @@ test('agentes internos de AI Office: cliente en proceso con permisos por funció
     await c.close();
     const acts = await F.adminGet('/api/agent-hub/activity?limit=200');
     assert.ok(acts.some(x => x.principal === 'office:agent-atlas' && x.tool === 'create_record' && x.ok));
+});
+
+test('los errores de herramientas con esquema de salida pasan la validación del cliente MCP', async () => {
+    const c = await connect(F.devToken);
+    await c.listTools(); // el cliente guarda los esquemas de salida y valida cada respuesta
+    const blocked = await c.callTool({ name: 'read_file', arguments: { workspace: 'demo', path: '.env' } });
+    assert.equal(blocked.isError, true);
+    assert.equal(blocked.structuredContent, undefined);
+    assert.equal(blocked._meta['arrive/error'].code, 'PATH_DENIED');
+    assert.match(blocked.content[0].text, /Error \[PATH_DENIED\]/);
+    const missing = await c.callTool({ name: 'get_record', arguments: { collection: 'notes', id: 'no-existe' } });
+    assert.equal(missing.isError, true);
+    assert.ok(missing._meta['arrive/error'].code);
+    await c.close();
 });
 
 test('crear y actualizar sin duplicados, con control de concurrencia', async () => {

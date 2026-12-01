@@ -55,6 +55,8 @@ before(async () => {
             RENDER: '',
             // El motor de conocimiento no debe llamar a Gemini ni leer la carpeta de Descargas real.
             GEMINI_API_KEY: '',
+            // Ni triage JEV ni otros modelos pagos: el .env local no debe filtrarse a las pruebas.
+            OPENROUTER_API_KEY: '', ANTHROPIC_API_KEY: '', OPENAI_API_KEY: '',
             KNOWLEDGE_EMBEDDER: 'none',
             CHATGPT_EXPORT_DIR: path.join(tmp, 'downloads'),
         },
@@ -445,4 +447,60 @@ test('ingesta de la extensión: requiere llave con escritura y suma conversacion
     assert.equal(identified.added + identified.updated, 1);
     assert.equal((await (await api('/tasks')).json()).length, tasksBefore);
     assert.equal((await (await api('/events')).json()).length, eventsBefore);
+});
+
+test('drive: /api/state incluye documents y /api/documents/sync-vault devuelve documents', async () => {
+    const state = await (await api('/state')).json();
+    assert.ok(Array.isArray(state.data.documents));
+    const created = await (await api('/documents', {
+        method: 'POST',
+        body: json({ title: 'Guion test', category: 'content_studio', type: 'script', content: 'Hola' })
+    })).json();
+    assert.equal(created.title, 'Guion test');
+    const synced = await (await api('/documents/sync-vault', { method: 'POST' })).json();
+    assert.equal(synced.success, true);
+    assert.ok(Array.isArray(synced.documents));
+    assert.ok(synced.documents.some(d => d.id === created.id));
+});
+
+test('sin DASHBOARD_PASSWORD el acceso queda abierto sin pedir contraseña', async () => {
+    const openPort = 19100 + Math.floor(Math.random() * 500);
+    const openTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cc-open-'));
+    const openDb = path.join(openTmp, 'db.json');
+    fs.writeFileSync(openDb, JSON.stringify({ tasks: [{ id: 't-open', text: 'Abierta', done: false, status: 'todo' }], events: [], notes: [] }));
+    const openServer = spawn(process.execPath, ['server.js'], {
+        cwd: ROOT,
+        env: {
+            ...process.env,
+            PORT: String(openPort),
+            DB_PATH: openDb,
+            VAULT_PATH: path.join(openTmp, 'vault'),
+            BRAIN_VAULT_DIR: path.join(openTmp, 'BrainVault'),
+            DASHBOARD_PASSWORD: '',
+            API_TOKEN: '',
+            SUPABASE_URL: '', SUPABASE_KEY: '', VITE_SUPABASE_URL: '', VITE_SUPABASE_KEY: '',
+            RENDER: '', GEMINI_API_KEY: '', OPENROUTER_API_KEY: '', ANTHROPIC_API_KEY: '', OPENAI_API_KEY: '',
+            KNOWLEDGE_EMBEDDER: 'none',
+            RUNNER_AUTOSTART: '0',
+        },
+        stdio: 'ignore',
+    });
+    try {
+        const openBase = `http://127.0.0.1:${openPort}/api`;
+        for (let i = 0; i < 60; i++) {
+            try {
+                const r = await fetch(`${openBase}/auth/session`);
+                if (r.ok) break;
+            } catch { /* esperando arranque */ }
+            await new Promise(r => setTimeout(r, 150));
+        }
+        const sess = await (await fetch(`${openBase}/auth/session`)).json();
+        assert.equal(sess.authenticated, true);
+        assert.equal(sess.required, false);
+        const tasksRes = await fetch(`${openBase}/tasks`);
+        assert.equal(tasksRes.status, 200);
+    } finally {
+        if (openServer.exitCode === null) await new Promise(r => { openServer.once('exit', r); openServer.kill(); });
+        fs.rmSync(openTmp, { recursive: true, force: true });
+    }
 });

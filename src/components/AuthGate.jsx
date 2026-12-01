@@ -17,7 +17,7 @@ export default function AuthGate({ children }) {
     useEffect(() => {
         fetch(`${API_BASE}/auth/session`)
             .then(r => r.json())
-            .then(data => setState(data.authenticated ? 'unlocked' : data.configured === false ? 'unconfigured' : 'locked'))
+            .then(data => setState((data.authenticated || data.required === false || data.configured === false) ? 'unlocked' : 'locked'))
             .catch(() => setState('locked'));
 
         const onAuthRequired = () => setState('locked');

@@ -3,3 +3,6 @@ models/
 public/
 out/
 .remotion/
+.venv-tools/
+node_modules
+node_modules.icloud/

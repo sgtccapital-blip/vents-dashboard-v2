@@ -1,7 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom';
 import {
     LayoutDashboard, FolderKanban, Brain, Server,
-    Lightbulb, User, ChevronLeft, ChevronRight, Zap, Share2, BrainCircuit, Sparkles, BookOpen, MessageSquare, Building2, DatabaseZap, LayoutTemplate, Network, MessageCircle, Monitor, Cpu, CalendarDays, Calendar, Briefcase, AudioWaveform, Film, CalendarCheck, Wallet, Send
+    Lightbulb, User, ChevronLeft, ChevronRight, Zap, Share2, BrainCircuit, Sparkles, BookOpen, MessageSquare, Building2, DatabaseZap, LayoutTemplate, Network, MessageCircle, Monitor, Cpu, CalendarDays, Calendar, Briefcase, AudioWaveform, Film, CalendarCheck, Wallet, Send, FolderOpen, HardDrive, Clapperboard
 } from 'lucide-react';
 import { useState } from 'react';
 
@@ -9,10 +9,12 @@ const navItems = [
     { path: '/', icon: Sparkles, label: 'Command Center (HQ)', section: 'AGENCIA' },
     { path: '/semana', icon: CalendarCheck, label: 'Mi semana', section: 'AGENCIA' },
     { path: '/eventos', icon: CalendarDays, label: 'Proyectos & Eventos', section: 'AGENCIA' },
+    { path: '/creative-studio', icon: Clapperboard, label: 'Creative Studio', section: 'CONTENT STUDIO' },
     { path: '/content-hub', icon: Film, label: 'Master Content Hub', section: 'CONTENT STUDIO' },
     { path: '/creative-brief', icon: Sparkles, label: 'Creative Brief', section: 'CONTENT STUDIO' },
     { path: '/production-calendar', icon: CalendarCheck, label: 'Production Calendar', section: 'CONTENT STUDIO' },
     { path: '/workspace', icon: LayoutTemplate, label: 'Workspace', section: 'OPERATIONS' },
+    { path: '/drive', icon: FolderOpen, label: 'Drive & Docs', section: 'OPERATIONS' },
     { path: '/calendar', icon: Calendar, label: 'Master Calendar', section: 'OPERATIONS' },
     { path: '/contactos', icon: User, label: 'Contactos', section: 'OPERATIONS' },
     { path: '/social', icon: Share2, label: 'Redes Sociales', section: 'OPERATIONS' },

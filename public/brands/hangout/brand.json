@@ -208,6 +208,7 @@
     ]
   },
   "web": {
+    "domain": "hangoutpanama.com",
     "concept": "Web divertida de comunidad: próxima fiesta, fotos para buscarte y guest list para grupos.",
     "sitemap": [
       "Inicio",

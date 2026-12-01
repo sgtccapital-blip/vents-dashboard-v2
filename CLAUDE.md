@@ -23,3 +23,7 @@ Cuando te pidan ejecutar un brief: léelo completo, respeta el EDL, el estilo de
 ## Máquina de contenido (`studio/`)
 
 Para editar, montar, renderizar video, motion graphics o gráficos de historias usa el skill `content-machine` (pipeline Remotion + ffmpeg + Whisper en `studio/`) y `video-recipes` para ediciones rápidas con ffmpeg. Corre `cd studio && npm run doctor` antes de producir y revisa la hoja de contacto de cada render antes de entregarlo.
+
+## Creative Studio (producción multiagente)
+
+Proyectos audiovisuales con flujo por etapas, 15 agentes, biblioteca parametrizable, cola de render, QA 1–10 y aprendizaje en el RAG: página `/creative-studio`, código en `src/services/creativeStudio/`, piezas de motion en `studio/src/library/`. Guía, compuertas de gasto y evaluación de repos en `docs/CREATIVE_STUDIO.md`. Nunca borres originales de un proyecto (se archivan) y no lances render final ni generación paga sin la aprobación del CEO que exige el flujo.

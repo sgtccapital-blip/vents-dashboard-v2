@@ -134,6 +134,8 @@ Cargar: `https://fonts.googleapis.com/css2?family=Rubik:wght@700;800;900&family=
 
 ### Estructura de la web
 
+**Dominio oficial:** https://hangoutpanama.com — úsalo en bio, captions, CTAs, QR, flyers y firmas; no enlaces a otros dominios para esta marca.
+
 Web divertida de comunidad: próxima fiesta, fotos para buscarte y guest list para grupos.
 
 **Mapa del sitio:** Inicio → Próxima Hang Out → Fotos (búscate) → Guest list para grupos → Mesas → Contacto

@@ -61,6 +61,12 @@ Tareas:
 - [ ] Mapear 100 constructoras y proveedores con licitaciones activas (CloserOps)
 - [ ] Diseñar interfaz para subir pliegos y recibir matriz de checklist legal (OpenClaw)
 - [ ] Simulación de propuesta técnica generada por IA con auditoría legal (OpenClaw)
+- [ ] Revisar plataforma y funciones (Sin asignar)
+- [ ] Identificar actualizaciones pendientes (Sin asignar)
+- [ ] Completar plan empresarial (Sin asignar)
+- [ ] Preparar demo (Sin asignar)
+- [ ] Preparar manual y presentación (Sin asignar)
+- [ ] Definir oferta comercial y atención (Sin asignar)
 
 ## Proyecto: RecordAI
 Prioridad: medium | Estado: active
@@ -88,6 +94,19 @@ Tareas:
 - [ ] Prototipar flujos de onboarding para promotores y venues (Product Squad)
 - [ ] Validar modelo de comisión sobre venta de entradas y consumos (CloserOps)
 - [ ] Lanzar landing page con captación de emails y lista de espera VIP (Nexus)
+- [ ] Confirmar branding implementado (Sin asignar)
+- [ ] Confirmar incorporación de artículos SEO (Sin asignar)
+- [ ] Revisar funciones faltantes para lanzar (Sin asignar)
+- [ ] Completar plan de lanzamiento editable (Sin asignar)
+- [ ] Crear calendario de lanzamiento (Sin asignar)
+- [ ] Producir video explicativo (Sin asignar)
+- [ ] Producir tutorial de uso (Sin asignar)
+- [ ] Producir promo con IA en Panamá (Sin asignar)
+- [ ] Definir fecha y confirmar publicación (Sin asignar)
+- [ ] Verificar DNS, hosting y repositorio que sirve hangoutpanama.com; documentar HTTP de home, robots y sitemap (Sin asignar)
+- [ ] Auditar propiedades GSC y Bing de HangOut, exportar cobertura y enviar solo el sitemap canónico si falta (Sin asignar)
+- [ ] Validar y corregir SEO de fichas de eventos HangOut si el Flutter/Supabase local es el código desplegado (Sin asignar)
+- [ ] Conectar agendas fiestas hoy y fin de semana a eventos confirmados con caducidad y fuente (Sin asignar)
 
 ## Proyecto: Wedding Content Creation — Social Media & Real-Time Coverage
 Prioridad: high | Estado: active
@@ -106,4 +125,230 @@ Tareas:
 - [ ] Probar micrófonos inalámbricos del Podcast On-The-Go (Suira (Lead Filmmaker))
 - [ ] Revisar micrófonos del Podcast On-The-Go con Andrés (JEIKOB)
 - [ ] Estructurar nuevo proyecto: "Podcast On-The-Go" (producción de podcast móvil en bodas y diferentes eventos/locaciones) (Suira (Lead Filmmaker))
+
+## Proyecto: Hub creativo audiovisual
+Prioridad: media | Estado: needs-review
+Descripción: Sin descripción
+Tareas:
+- [ ] Seleccionar herramientas y repositorios (Sin asignar)
+- [ ] Definir módulos del MVP (Sin asignar)
+- [ ] Organizar biblioteca de recursos y plantillas (Sin asignar)
+- [ ] Definir flujo de brief a exportación (Sin asignar)
+- [ ] Implementar hub creativo (Sin asignar)
+- [ ] Probar una pieza real de ARRIVE (Sin asignar)
+
+## Proyecto: Producción de videos ARRIVE
+Prioridad: media | Estado: needs-review
+Descripción: Sin descripción
+Tareas:
+- [ ] Aclarar alcance de Motive (Sin asignar)
+- [ ] Definir objetivo audiencia y formato por pieza (Sin asignar)
+- [ ] Escribir y aprobar guiones (Sin asignar)
+- [ ] Revisar material y tomas faltantes (Sin asignar)
+- [ ] Coordinar participantes locaciones y grabaciones (Sin asignar)
+- [ ] Editar y revisar piezas (Sin asignar)
+- [ ] Preparar versiones para publicación (Sin asignar)
+
+## Proyecto: GTA Content Hub
+Prioridad: media | Estado: needs-review
+Descripción: Sin descripción
+Tareas:
+- [ ] Confirmar documento y avance de desarrollo (Sin asignar)
+- [ ] Definir identidad de cinco marcas (Sin asignar)
+- [ ] Configurar quince perfiles (Sin asignar)
+- [ ] Conectar fuentes autorizadas (Sin asignar)
+- [ ] Implementar ingesta y selección de clips (Sin asignar)
+- [ ] Implementar edición y aprobación (Sin asignar)
+- [ ] Implementar calendario y publicación (Sin asignar)
+- [ ] Incorporar métricas (Sin asignar)
+- [ ] Probar flujo con una marca (Sin asignar)
+
+## Proyecto: Basefun — agencia BTL
+Prioridad: media | Estado: needs-review
+Descripción: Sin descripción
+Tareas:
+- [ ] Cerrar catálogo de servicios (Sin asignar)
+- [ ] Agrupar servicios por landing (Sin asignar)
+- [ ] Actualizar plan de negocio BTL (Sin asignar)
+- [ ] Definir paquetes precios y costos (Sin asignar)
+- [ ] Identificar proveedores y capacidad (Sin asignar)
+- [ ] Preparar presentación comercial y portafolio (Sin asignar)
+- [ ] Desarrollar y publicar web (Sin asignar)
+
+## Proyecto: OFFHOURS
+Prioridad: media | Estado: needs-review
+Descripción: Sin descripción
+Tareas:
+- [ ] Elegir formato inicial (Sin asignar)
+- [ ] Comparar proveedores mínimos y tiempos (Sin asignar)
+- [ ] Obtener cotizaciones verificadas (Sin asignar)
+- [ ] Decidir pedido de prueba de 100–150 unidades (Sin asignar)
+- [ ] Cerrar identidad y empaque (Sin asignar)
+- [ ] Calcular costos unitarios márgenes y presupuesto (Sin asignar)
+- [ ] Completar plan de fabricación y lanzamiento (Sin asignar)
+
+## Proyecto: Arrive Models / Nightlife
+Prioridad: media | Estado: needs-review
+Descripción: Sin descripción
+Tareas:
+- [ ] Depurar y centralizar perfiles (Sin asignar)
+- [ ] Mantener calendario e invitaciones (Sin asignar)
+- [ ] Registrar confirmaciones y acompañantes (Sin asignar)
+- [ ] Controlar asistencia individual (Sin asignar)
+- [ ] Verificar publicaciones y etiquetas (Sin asignar)
+- [ ] Implementar mensajes antes durante y después (Sin asignar)
+- [ ] Generar reportes por evento y venue (Sin asignar)
+- [ ] Verificar funciones actuales de plataforma (Sin asignar)
+
+## Proyecto: Multiservicios AS&JD
+Prioridad: media | Estado: needs-review
+Descripción: Sin descripción
+Tareas:
+- [ ] Confirmar logo paleta y piezas finales (Sin asignar)
+- [ ] Consolidar catálogo comercial (Sin asignar)
+- [ ] Cerrar alcance precio y cotización Budget (Sin asignar)
+- [ ] Confirmar aceptación Budget (Sin asignar)
+- [ ] Registrar ejecución y entrega si se aprueba (Sin asignar)
+- [ ] Revisar facturación y cobro (Sin asignar)
+
+## Proyecto: ARRIVE — paquetes comerciales y captación
+Prioridad: media | Estado: needs-review
+Descripción: Sin descripción
+Tareas:
+- [ ] Cerrar catálogo y paquetes (Sin asignar)
+- [ ] Actualizar precios costos y márgenes (Sin asignar)
+- [ ] Preparar presentación comercial (Sin asignar)
+- [ ] Completar cotizador (Sin asignar)
+- [ ] Completar contratos y contratación (Sin asignar)
+- [ ] Organizar captación por segmento (Sin asignar)
+- [ ] Centralizar prospectos y seguimiento (Sin asignar)
+
+## Proyecto: ARRIVE Propuestas
+Prioridad: media | Estado: needs-review
+Descripción: Sin descripción
+Tareas:
+- [ ] Confirmar disponibilidad de siete skills (Sin asignar)
+- [ ] Diseñar plantilla visual (Sin asignar)
+- [ ] Estandarizar propuesta y presupuesto (Sin asignar)
+- [ ] Validar exportación PDF y Word (Sin asignar)
+- [ ] Probar con propuesta real (Sin asignar)
+- [ ] Integrar flujo comercial (Sin asignar)
+
+## Proyecto: Marca de ropa ARRIVE
+Prioridad: media | Estado: needs-review
+Descripción: Sin descripción
+Tareas:
+- [ ] Definir identidad y público (Sin asignar)
+- [ ] Seleccionar prendas iniciales (Sin asignar)
+- [ ] Desarrollar diseños (Sin asignar)
+- [ ] Buscar proveedores y cotizar muestras (Sin asignar)
+- [ ] Validar calidad costos y precios (Sin asignar)
+- [ ] Planificar producción y lanzamiento (Sin asignar)
+
+## Proyecto: Sesiones de foto y video con chicas
+Prioridad: media | Estado: needs-review
+Descripción: Sin descripción
+Tareas:
+- [ ] Confirmar sesiones realizadas (Sin asignar)
+- [ ] Definir conceptos y finalidad pendientes (Sin asignar)
+- [ ] Seleccionar participantes (Sin asignar)
+- [ ] Organizar locación vestuario y referencias (Sin asignar)
+- [ ] Coordinar equipo y fecha (Sin asignar)
+- [ ] Producir seleccionar y editar (Sin asignar)
+- [ ] Organizar entregas y publicaciones (Sin asignar)
+
+## Proyecto: ARRIVE — operación equipo y finanzas
+Prioridad: media | Estado: needs-review
+Descripción: Sin descripción
+Tareas:
+- [ ] Actualizar ingresos y gastos reales (Sin asignar)
+- [ ] Revisar caja y desembolsos (Sin asignar)
+- [ ] Confirmar equipamiento faltante (Sin asignar)
+- [ ] Actualizar responsabilidades y capacidad (Sin asignar)
+- [ ] Revisar necesidad actual de contratación (Sin asignar)
+- [ ] Consolidar almacenamiento y respaldo audiovisual (Sin asignar)
+
+## Proyecto: Furia — Christmas Cowboy
+Prioridad: media | Estado: needs-review
+Descripción: Sin descripción
+Tareas:
+- [ ] Cerrar concepto visual (Sin asignar)
+- [ ] Confirmar nombre fecha e información (Sin asignar)
+- [ ] Desarrollar nueva propuesta (Sin asignar)
+- [ ] Aprobar arte final (Sin asignar)
+- [ ] Adaptar formatos (Sin asignar)
+- [ ] Preparar publicación e invitaciones (Sin asignar)
+
+## Proyecto: Seguimiento de clientes ARRIVE
+Prioridad: media | Estado: needs-review
+Descripción: Sin descripción
+Tareas:
+- [ ] Confirmar clientes activos (Sin asignar)
+- [ ] Revisar compromisos y entregables (Sin asignar)
+- [ ] Registrar entregas y aprobaciones (Sin asignar)
+- [ ] Actualizar facturas y cobros (Sin asignar)
+- [ ] Identificar renovaciones y siguientes trabajos (Sin asignar)
+- [ ] Asignar responsables y fechas a trabajos abiertos (Sin asignar)
+
+## Proyecto: Tótems para Alcaldía
+Prioridad: media | Estado: needs-review
+Descripción: Sin descripción
+Tareas:
+- [ ] Confirmar envío y aprobación de cotización (Sin asignar)
+- [ ] Actualizar costos si sigue vigente (Sin asignar)
+- [ ] Confirmar condiciones y fecha de entrega (Sin asignar)
+- [ ] Registrar fabricación y entrega o instalación contratada (Sin asignar)
+- [ ] Revisar facturación y cobro (Sin asignar)
+
+## Proyecto: Demos y productos de IA
+Prioridad: media | Estado: discovery
+Descripción: Sin descripción
+Tareas:
+- [ ] Recopilar ideas existentes (Sin asignar)
+- [ ] Elegir problema y público (Sin asignar)
+- [ ] Definir alcance costo y tiempo (Sin asignar)
+- [ ] Construir demostración (Sin asignar)
+- [ ] Validar interés (Sin asignar)
+
+## Proyecto: Embudo de cursos
+Prioridad: media | Estado: discovery
+Descripción: Sin descripción
+Tareas:
+- [ ] Definir temática y público (Sin asignar)
+- [ ] Diseñar oferta y contenido (Sin asignar)
+- [ ] Establecer precio y formato (Sin asignar)
+- [ ] Definir captación y compra (Sin asignar)
+- [ ] Producir materiales y página de venta (Sin asignar)
+- [ ] Probar embudo (Sin asignar)
+
+## Proyecto: Campañas políticas
+Prioridad: media | Estado: discovery
+Descripción: Sin descripción
+Tareas:
+- [ ] Definir servicios de ARRIVE (Sin asignar)
+- [ ] Identificar oportunidades (Sin asignar)
+- [ ] Preparar propuesta y capacidad (Sin asignar)
+- [ ] Estimar recursos costos y calendario (Sin asignar)
+- [ ] Abrir proyecto específico al existir encargo (Sin asignar)
+
+## Proyecto: Nuevas unidades de negocio
+Prioridad: media | Estado: discovery
+Descripción: Sin descripción
+Tareas:
+- [ ] Enumerar ideas (Sin asignar)
+- [ ] Eliminar duplicidades con proyectos existentes (Sin asignar)
+- [ ] Comparar inversión demanda y capacidad (Sin asignar)
+- [ ] Seleccionar oportunidades a validar (Sin asignar)
+- [ ] Crear proyecto para cada iniciativa aprobada (Sin asignar)
+
+## Proyecto: Bayano / turismo
+Prioridad: media | Estado: discovery
+Descripción: Sin descripción
+Tareas:
+- [ ] Definir proyecto y oferta (Sin asignar)
+- [ ] Revisar activos aliados y avances (Sin asignar)
+- [ ] Elegir experiencias y servicios (Sin asignar)
+- [ ] Establecer costos precios y operación (Sin asignar)
+- [ ] Definir venta y relación con HangOut (Sin asignar)
+- [ ] Preparar plan de ejecución (Sin asignar)
 

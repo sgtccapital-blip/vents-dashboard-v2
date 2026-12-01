@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { isDone } from '../lib/status';
 import {
@@ -84,13 +84,24 @@ export default function PortfolioOS() {
         updateRoadmapItem,
         deleteRoadmapItem,
         openclawLogs,
-        activityFeed,
-        triggerOpenClawAction,
         refreshData
     } = useApp();
 
     // Active sub-tab in Portfolio OS
     const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'tasks' | 'decisions' | 'roadmap' | 'openclaw'
+    const [briefDrafts, setBriefDrafts] = useState({});
+    const [briefErrors, setBriefErrors] = useState({});
+    const saveBrief = async (proj) => {
+        const content = briefDrafts[proj.id] ?? proj.brief ?? '';
+        if (!content.trim()) return setBriefErrors(prev => ({ ...prev, [proj.id]: 'Escribe el brief antes de guardarlo.' }));
+        try {
+            const response = await fetch(`/api/project-brief/${encodeURIComponent(proj.id)}`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ content }) });
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || 'No se pudo guardar el brief');
+            setBriefErrors(prev => ({ ...prev, [proj.id]: '' }));
+            await refreshData();
+        } catch (error) { setBriefErrors(prev => ({ ...prev, [proj.id]: error.message })); }
+    };
 
     // Filtro Global por Evento
     const [selectedEventFilter, setSelectedEventFilter] = useState('all');
@@ -194,6 +205,16 @@ export default function PortfolioOS() {
             };
         });
     }, [tasks, allAvailableProjects, events]);
+
+    useEffect(() => {
+        const ref = new URLSearchParams(window.location.search).get('id');
+        if (!ref) return;
+        const isTask = (tasks || []).some(t => t.id === ref);
+        if (isTask) setActiveTab('tasks');
+        const target = isTask ? `task-${ref}` : `project-${ref}`;
+        const timer = setTimeout(() => document.getElementById(target)?.scrollIntoView({ block: 'center' }), 100);
+        return () => clearTimeout(timer);
+    }, [projects, tasks, activeTab]);
 
     // Filtered tasks
     const filteredTasks = useMemo(() => {
@@ -661,6 +682,7 @@ export default function PortfolioOS() {
                         return (
                             <div
                                 key={proj.id}
+                                id={`project-${proj.id}`}
                                 className="card"
                                 style={{
                                     padding: '24px',
@@ -825,6 +847,15 @@ export default function PortfolioOS() {
                                         📈 Meta: <strong style={{ color: 'white' }}>{proj.kpi}</strong>
                                     </div>
                                 )}
+
+                                <details style={{ borderTop: '1px solid rgba(255,255,255,0.12)', paddingTop: '10px' }}>
+                                    <summary style={{ cursor: 'pointer', color: 'white', fontSize: '13px' }}>Brief editable · {proj.briefVersions?.length || 0} versiones · {proj.documents?.length || 0} archivos</summary>
+                                    <textarea aria-label={`Brief de ${proj.name}`} value={briefDrafts[proj.id] ?? proj.brief ?? ''} onChange={e => setBriefDrafts(prev => ({ ...prev, [proj.id]: e.target.value }))} rows={12} style={{ width: '100%', boxSizing: 'border-box', marginTop: '10px', padding: '10px', color: 'white', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.2)', borderRadius: '8px' }} />
+                                    <button className="btn btn-secondary" onClick={() => saveBrief(proj)}>Guardar nueva versión</button>
+                                    {briefErrors[proj.id] && <p role="alert" style={{ color: '#fca5a5' }}>{briefErrors[proj.id]}</p>}
+                                    {(proj.briefVersions || []).length > 0 && <p style={{ color: 'var(--text-secondary)', fontSize: '11px' }}>Última versión: {proj.briefVersions.at(-1).version} · {proj.briefVersions.at(-1).createdAt}</p>}
+                                    {(proj.documents || []).map(file => <div key={file.id}><a href={`/mcp/files/${encodeURIComponent(file.id)}`} style={{ color: '#93c5fd', fontSize: '12px' }}>{file.name}</a></div>)}
+                                </details>
 
                                 {/* Progress Bar & Footer */}
                                 <div style={{ borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '12px', marginTop: 'auto' }}>
@@ -1029,6 +1060,7 @@ export default function PortfolioOS() {
                                 {filteredTasks.map(task => (
                                     <div
                                         key={task.id}
+                                        id={`task-${task.id}`}
                                         style={{
                                             display: 'flex',
                                             alignItems: 'center',

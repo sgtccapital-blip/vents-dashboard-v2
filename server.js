@@ -37,6 +37,9 @@ import { createArtifactStore, MAX_FILE_BYTES as OFFICE_MAX_FILE_BYTES } from './
 import { runModel, listModels, defaultModel, RETIRED_MODELS, openRouterCatalog, searchModels, isKnownModel, providerEnabled } from './src/services/office/modelRunner.js';
 import { generateStructured, availableProviders } from './src/services/contentStudio/llm.js';
 import { loadBrands } from './scripts/build-brands.mjs';
+import { registerCreativeStudio } from './src/services/creativeStudio/routes.js';
+import { creativeOfficeAgents, CREATIVE_DEPARTMENT } from './src/services/creativeStudio/agents.js';
+import * as contentGenerators from './src/services/contentStudio/generators.js';
 import { createBrandContext } from './src/services/office/brandContext.js';
 import { routeMission } from './src/services/office/router.js';
 import { createAgentTools } from './src/services/office/agentTools.js';
@@ -86,18 +89,22 @@ if (EPHEMERAL_STORAGE) {
 // Ensure vault directory exists
 if (!fs.existsSync(VAULT_PATH)) fs.mkdirSync(VAULT_PATH, { recursive: true });
 
-// Multer config for RAG document uploads
+// Multer config for RAG and Drive document uploads
 const upload = multer({
     dest: path.join(__dirname, '_uploads_tmp'),
-    limits: { fileSize: 20 * 1024 * 1024 }, // 20MB max
+    limits: { fileSize: 30 * 1024 * 1024 }, // 30MB max
     fileFilter: (req, file, cb) => {
-        const allowed = ['application/pdf', 'text/plain', 'text/markdown', 'text/csv'];
-        const allowedExts = ['.pdf', '.txt', '.md', '.csv'];
+        const allowed = [
+            'application/pdf', 'text/plain', 'text/markdown', 'text/csv', 'application/json',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/msword',
+            'image/png', 'image/jpeg', 'image/webp'
+        ];
+        const allowedExts = ['.pdf', '.txt', '.md', '.csv', '.json', '.docx', '.doc', '.png', '.jpg', '.jpeg', '.webp'];
         const isAllowedExt = allowedExts.some(ext => file.originalname.toLowerCase().endsWith(ext));
         if (allowed.includes(file.mimetype) || isAllowedExt) {
             cb(null, true);
         } else {
-            cb(new Error('Solo se permiten archivos PDF, TXT, MD y CSV'), false);
+            cb(new Error('Formato no soportado. Se permiten PDF, TXT, MD, CSV, DOCX, JSON e imágenes'), false);
         }
     }
 });
@@ -116,6 +123,7 @@ app.use(express.json({ limit: '10mb' }));
 // Agentes y scripts externos usan la cabecera `Authorization: Bearer <API_TOKEN>`.
 
 const DASHBOARD_PASSWORD = process.env.DASHBOARD_PASSWORD || '';
+const AUTH_REQUIRED = Boolean(DASHBOARD_PASSWORD) && process.env.DISABLE_AUTH !== 'true';
 const API_TOKEN = process.env.API_TOKEN || '';
 // Derivado de la contraseña: cambiarla invalida todas las sesiones abiertas.
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.createHash('sha256').update(`cc-session:${DASHBOARD_PASSWORD}`).digest('hex');
@@ -135,7 +143,7 @@ function signSession(expiresAt) {
 }
 
 function isValidSession(token) {
-    if (!token || !DASHBOARD_PASSWORD) return false;
+    if (!token || !AUTH_REQUIRED) return false;
     const [expiresAt] = token.split('.');
     if (!/^\d+$/.test(expiresAt) || Number(expiresAt) < Date.now()) return false;
     return safeEqual(token, signSession(expiresAt));
@@ -151,6 +159,7 @@ function readCookie(req, name) {
 }
 
 function isAuthenticated(req) {
+    if (!AUTH_REQUIRED) return true;
     const bearer = (req.headers.authorization || '').match(/^Bearer\s+(.+)$/i)?.[1];
     if (bearer && API_TOKEN && safeEqual(bearer, API_TOKEN)) return true;
     return isValidSession(readCookie(req, SESSION_COOKIE));
@@ -161,8 +170,8 @@ function sessionCookie(req, value, maxAgeMs) {
     return `${SESSION_COOKIE}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(maxAgeMs / 1000)}${secure}`;
 }
 
-if (!DASHBOARD_PASSWORD) {
-    console.warn('⚠️  DASHBOARD_PASSWORD no está definido: la API rechazará todas las peticiones privadas hasta que lo configures en .env');
+if (!AUTH_REQUIRED) {
+    console.log('🔓 Dashboard sin contraseña (AUTH_REQUIRED=false): acceso abierto.');
 }
 
 // Límite simple de intentos de login por IP (10 cada 15 minutos)
@@ -175,7 +184,7 @@ function tooManyAttempts(ip) {
 }
 
 app.post('/api/auth/login', (req, res) => {
-    if (!DASHBOARD_PASSWORD) return res.status(503).json({ error: 'El servidor no tiene DASHBOARD_PASSWORD configurado.' });
+    if (!AUTH_REQUIRED) return res.json({ authenticated: true, required: false });
     if (tooManyAttempts(req.ip)) return res.status(429).json({ error: 'Demasiados intentos. Espera unos minutos.' });
     if (!safeEqual(req.body?.password || '', DASHBOARD_PASSWORD)) {
         loginAttempts.get(req.ip).push(Date.now());
@@ -188,11 +197,11 @@ app.post('/api/auth/login', (req, res) => {
 
 app.post('/api/auth/logout', (req, res) => {
     res.setHeader('Set-Cookie', sessionCookie(req, '', 0));
-    res.json({ authenticated: false });
+    res.json({ authenticated: !AUTH_REQUIRED, required: AUTH_REQUIRED });
 });
 
 app.get('/api/auth/session', (req, res) => {
-    res.json({ authenticated: isAuthenticated(req), configured: !!DASHBOARD_PASSWORD });
+    res.json({ authenticated: isAuthenticated(req), configured: AUTH_REQUIRED, required: AUTH_REQUIRED });
 });
 
 app.use('/api', (req, res, next) => {
@@ -947,7 +956,194 @@ app.use('/api/socialMedia', (req, res, next) => {
     next();
 });
 
-const entities = ['agents', 'projects', 'companies', 'events', 'tasks', 'agentTasks', 'agentMemory', 'agentKPIs', 'circuitBreakers', 'notes', 'ideas', 'subscriptions', 'socialMedia', 'contentTasks', 'orders', 'contacts', 'decisionLog', 'portfolioRoadmap', 'promoters', 'imageGirls', 'dinnerGuestlist'];
+// ─── Drive & Documents Endpoints ──────────────────────────────
+const DRIVE_UPLOADS_PATH = path.join(process.env.BRAIN_VAULT_DIR || path.join(__dirname, 'BrainVault'), 'UPLOADS');
+if (!fs.existsSync(DRIVE_UPLOADS_PATH)) {
+    try { fs.mkdirSync(DRIVE_UPLOADS_PATH, { recursive: true }); } catch (_) {}
+}
+
+app.post('/api/documents/upload', upload.single('file'), async (req, res) => {
+    try {
+        if (!req.file) return res.status(400).json({ error: 'No se recibió ningún archivo.' });
+
+        const originalName = Buffer.from(req.file.originalname, 'latin1').toString('utf8');
+        const ext = path.extname(originalName).toLowerCase();
+        let content = req.body.content || '';
+        let pages = 1;
+
+        if (ext === '.pdf') {
+            try {
+                const pdfBuffer = fs.readFileSync(req.file.path);
+                const pdfData = await pdf(pdfBuffer);
+                content = pdfData.text || '';
+                pages = pdfData.numpages || 1;
+            } catch (pErr) {
+                console.warn('[Doc Upload] Error extrayendo texto del PDF:', pErr.message);
+                content = `[Documento PDF: ${originalName}]`;
+            }
+        } else if (['.txt', '.md', '.csv', '.json', '.html'].includes(ext)) {
+            try {
+                content = fs.readFileSync(req.file.path, 'utf8');
+            } catch (tErr) {
+                content = '';
+            }
+        } else {
+            content = `[Archivo adjunto: ${originalName}]`;
+        }
+
+        const safeName = `${Date.now()}_${originalName.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+        const targetPath = path.join(DRIVE_UPLOADS_PATH, safeName);
+        fs.copyFileSync(req.file.path, targetPath);
+        if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+
+        const db = readDB();
+        const docId = `doc-${Date.now()}`;
+        const title = req.body.title || originalName.replace(ext, '');
+        const category = req.body.category || 'general';
+        let tags = [];
+        if (req.body.tags) {
+            try {
+                tags = typeof req.body.tags === 'string' ? JSON.parse(req.body.tags) : req.body.tags;
+            } catch {
+                tags = String(req.body.tags).split(',').map(t => t.trim()).filter(Boolean);
+            }
+        }
+
+        const newDoc = {
+            id: docId,
+            title,
+            filename: originalName,
+            storedFilename: safeName,
+            fileSize: req.file.size,
+            mimetype: req.file.mimetype,
+            category,
+            type: ext ? ext.replace('.', '') : 'document',
+            content: content.substring(0, 50000),
+            pages,
+            author: req.body.author || 'Usuario (Upload)',
+            company: req.body.company || 'ARRIVE Agency',
+            tags: Array.isArray(tags) ? tags : [category],
+            vaultPath: targetPath,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+        };
+
+        if (!db.documents) db.documents = [];
+        db.documents.unshift(newDoc);
+
+        if (content && content.length > 20) {
+            if (!db.ragDocuments) db.ragDocuments = [];
+            db.ragDocuments.unshift({
+                id: `rag-${docId}`,
+                title: newDoc.title,
+                filename: originalName,
+                content: content.substring(0, 50000),
+                category: newDoc.category,
+                namespace: 'drive',
+                updatedAt: new Date().toISOString()
+            });
+        }
+
+        if (!db.activityFeed) db.activityFeed = [];
+        db.activityFeed.unshift({
+            id: `act-${Date.now()}`,
+            text: `📁 Subió documento al Drive: "${title}" (${category.toUpperCase()})`,
+            color: '#06b6d4',
+            timestamp: new Date().toISOString()
+        });
+
+        writeDB(db);
+        res.status(201).json({ success: true, document: newDoc });
+    } catch (err) {
+        if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+        console.error('[Document Upload Error]:', err.message);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.get('/api/documents/:id/download', (req, res) => {
+    try {
+        const db = readDB();
+        const doc = (db.documents || []).find(d => d.id === req.params.id);
+        if (!doc) return res.status(404).json({ error: 'Documento no encontrado' });
+
+        if (doc.vaultPath && fs.existsSync(doc.vaultPath)) {
+            return res.download(doc.vaultPath, doc.filename || `${doc.title}.md`);
+        }
+
+        const filename = (doc.filename || `${doc.title}.md`).replace(/[/\\?%*:|"<>]/g, '_');
+        res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+        res.setHeader('Content-Type', 'text/markdown; charset=utf-8');
+        res.send(doc.content || `# ${doc.title}\n\nDocumento sin contenido.`);
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.post('/api/documents/sync-vault', (req, res) => {
+    try {
+        const vaultRoot = process.env.BRAIN_VAULT_DIR || path.join(__dirname, 'BrainVault');
+        if (!fs.existsSync(vaultRoot)) {
+            return res.json({ success: true, count: 0, message: 'Vault no encontrado' });
+        }
+
+        const db = readDB();
+        if (!db.documents) db.documents = [];
+        const existingPaths = new Set(db.documents.map(d => d.vaultPath || d.title));
+
+        let syncedCount = 0;
+        function scanDir(dir, currentCategory) {
+            const files = fs.readdirSync(dir);
+            for (const file of files) {
+                if (file.startsWith('.')) continue;
+                const fullPath = path.join(dir, file);
+                const stat = fs.statSync(fullPath);
+                if (stat.isDirectory()) {
+                    let nextCat = currentCategory;
+                    if (file === 'AGENTS_OUTPUT') nextCat = 'ai_office';
+                    else if (file === 'OPERATIONS') nextCat = 'eventos';
+                    else if (file === 'PERSONAL') nextCat = 'content_studio';
+                    else if (file === 'ARSENAL' || file === 'INCUBATOR') nextCat = 'knowledge';
+                    else if (file === 'UPLOADS') nextCat = 'uploads';
+                    scanDir(fullPath, nextCat);
+                } else if (file.endsWith('.md') || file.endsWith('.txt')) {
+                    if (!existingPaths.has(fullPath)) {
+                        const content = fs.readFileSync(fullPath, 'utf8');
+                        const title = file.replace(/\.(md|txt)$/, '').replace(/_/g, ' ');
+                        const newDoc = {
+                            id: `vault-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                            title,
+                            filename: file,
+                            fileSize: stat.size,
+                            category: currentCategory || 'knowledge',
+                            type: file.endsWith('.md') ? 'md' : 'txt',
+                            content: content.substring(0, 50000),
+                            author: currentCategory === 'ai_office' ? 'Agente IA' : 'BrainVault',
+                            company: 'ARRIVE Agency',
+                            tags: [currentCategory || 'vault'],
+                            vaultPath: fullPath,
+                            createdAt: stat.birthtime ? stat.birthtime.toISOString() : new Date().toISOString(),
+                            updatedAt: stat.mtime ? stat.mtime.toISOString() : new Date().toISOString()
+                        };
+                        db.documents.push(newDoc);
+                        existingPaths.add(fullPath);
+                        syncedCount++;
+                    }
+                }
+            }
+        }
+
+        scanDir(vaultRoot, 'knowledge');
+        if (syncedCount > 0) {
+            writeDB(db);
+        }
+        res.json({ success: true, count: syncedCount, total: db.documents.length, documents: db.documents });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+const entities = ['agents', 'projects', 'companies', 'events', 'tasks', 'agentTasks', 'agentMemory', 'agentKPIs', 'circuitBreakers', 'notes', 'ideas', 'subscriptions', 'socialMedia', 'contentTasks', 'orders', 'contacts', 'decisionLog', 'portfolioRoadmap', 'promoters', 'imageGirls', 'dinnerGuestlist', 'documents'];
 
 entities.forEach(entity => {
     app.use(`/api/${entity}`, createCRUDRoutes(entity));
@@ -1043,6 +1239,14 @@ agentHub = registerAgentHub(app, {
 });
 // Ejecutor de trabajos (pruebas, build, despliegues) en un proceso aparte que sobrevive a reinicios del servidor.
 if (process.env.RUNNER_AUTOSTART !== '0' && process.env.NODE_ENV !== 'test') agentHub.ensureRunner();
+
+// ─── Creative Studio: producción audiovisual multiagente (docs/CREATIVE_STUDIO.md) ───
+// Proyectos, assets, timeline, biblioteca, cola de render, QA y aprendizaje en el RAG. Datos junto a db.json, fuera de git.
+registerCreativeStudio(app, {
+    dataDir: process.env.CREATIVE_STUDIO_DIR || path.join(path.dirname(DB_PATH), 'creative-studio'),
+    rootDir: __dirname, readDB, knowledge, office, generateStructured, loadBrands, generators: contentGenerators,
+    broadcast: (type, payload) => broadcastOfficeEvent(`creative_${type}`, payload),
+});
 
 // ─── Activity Feed (append-only) ──────────────────────────────
 
@@ -1182,6 +1386,7 @@ app.get('/api/state', (req, res) => {
             imageGirls: db.imageGirls || [],
             dinnerGuestlist: db.dinnerGuestlist || [],
             agents: db.agents || [],
+            documents: db.documents || [],
         }
     });
 });
@@ -4286,6 +4491,8 @@ const DEFAULT_OFFICE_AGENTS = [
         metrics: { tasksCompleted: 189, successRate: 99.5, avgResponseTimeMs: 290, totalTokensConsumed: 184000 }
     }
 ];
+// Los 15 agentes del Creative Studio se suman a la oficina (departamento propio).
+DEFAULT_OFFICE_AGENTS.push(...creativeOfficeAgents(defaultModel()));
 
 const DEFAULT_OFFICE_DEPARTMENTS = [
     { id: 'dept-executive', name: 'Dirección General & Estrategia', color: '#3b82f6', leadAgentId: 'agent-bart', description: 'Orquestación macro, prioridades de negocio y supervisión de COO.' },
@@ -4295,7 +4502,8 @@ const DEFAULT_OFFICE_DEPARTMENTS = [
     { id: 'dept-sales', name: 'Ventas VIP & CRM', color: '#8b5cf6', leadAgentId: 'agent-closerops', description: 'Mesas VIP, reservas corporativas y seguimiento de clientes clave.' },
     { id: 'dept-intel', name: 'Inteligencia & Sourcing', color: '#6366f1', leadAgentId: 'agent-scout', description: 'Cotizaciones con proveedores, análisis de mercado y licitaciones.' },
     { id: 'dept-community', name: 'Difusión & Comunidades', color: '#22c55e', leadAgentId: 'agent-pulse', description: 'Mensajería masiva en WhatsApp, Instagram Broadcast y TikTok.' },
-    { id: 'dept-tech', name: 'Ingeniería & Software Lab', color: '#06b6d4', leadAgentId: 'agent-antigravity', description: 'Desarrollo de producto digital, frontend React y automatizaciones.' }
+    { id: 'dept-tech', name: 'Ingeniería & Software Lab', color: '#06b6d4', leadAgentId: 'agent-antigravity', description: 'Desarrollo de producto digital, frontend React y automatizaciones.' },
+    CREATIVE_DEPARTMENT,
 ];
 
 const DEFAULT_OFFICE_ROOMS = [

@@ -155,6 +155,9 @@ export const AppProvider = ({ children }) => {
     const [gcalToken, setGcalToken] = useState(() => localStorage.getItem('gcal_token') || '');
     const [googleCalendarEvents, setGoogleCalendarEvents] = useState([]);
 
+    // Central Documents / Drive State
+    const [documents, setDocuments] = useState(() => initializeState('os_live_documents', []));
+
 
     // ─── API Helper ───────────────────────────────────────────────
 
@@ -292,6 +295,10 @@ export const AppProvider = ({ children }) => {
         if (Array.isArray(d.agents)) {
             setAgents(d.agents);
             safeSetLocal('os_live_agents', d.agents);
+        }
+        if (Array.isArray(d.documents)) {
+            setDocuments(d.documents);
+            safeSetLocal('os_live_documents', d.documents);
         }
 
         checkSupabaseStatus().catch(() => null);
@@ -901,6 +908,79 @@ export const AppProvider = ({ children }) => {
         }
     }, [gcalToken, disconnectGoogleCalendar]);
 
+    // ─── Central Documents / Drive Actions ─────────────────────────
+    const addDocument = useCallback(async (docData) => {
+        const doc = {
+            id: docData.id || `doc-${Date.now()}`,
+            title: docData.title || 'Documento sin título',
+            category: docData.category || 'general',
+            type: docData.type || 'markdown',
+            content: docData.content || '',
+            author: docData.author || 'Usuario',
+            tags: docData.tags || [],
+            source: docData.source || 'manual',
+            metadata: docData.metadata || {},
+            createdAt: docData.createdAt || new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+        };
+        setDocuments(prev => [doc, ...prev]);
+        const res = await apiFetch('/documents', { method: 'POST', body: doc });
+        if (res) {
+            setDocuments(prev => prev.map(d => d.id === doc.id ? res : d));
+            return res;
+        }
+        return doc;
+    }, [apiFetch]);
+
+    const updateDocument = useCallback(async (docId, updatedFields) => {
+        const payload = { ...updatedFields, updatedAt: new Date().toISOString() };
+        setDocuments(prev => prev.map(d => d.id === docId ? { ...d, ...payload } : d));
+        const res = await apiFetch(`/documents/${docId}`, { method: 'PUT', body: payload });
+        return res;
+    }, [apiFetch]);
+
+    const deleteDocument = useCallback(async (docId) => {
+        setDocuments(prev => prev.filter(d => d.id !== docId));
+        await apiFetch(`/documents/${docId}`, { method: 'DELETE' });
+    }, [apiFetch]);
+
+    const uploadDocument = useCallback(async (formData) => {
+        try {
+            const res = await fetch(`${API_BASE}/documents/upload`, {
+                method: 'POST',
+                body: formData,
+                credentials: 'include'
+            });
+            if (!res.ok) throw new Error('Error al subir el documento');
+            const data = await res.json();
+            if (data?.document) {
+                setDocuments(prev => [data.document, ...prev.filter(d => d.id !== data.document.id)]);
+            }
+            return data;
+        } catch (err) {
+            console.error('uploadDocument error:', err);
+            return { error: err.message };
+        }
+    }, []);
+
+    const syncVaultDocuments = useCallback(async () => {
+        try {
+            const res = await fetch(`${API_BASE}/documents/sync-vault`, {
+                method: 'POST',
+                credentials: 'include'
+            });
+            if (!res.ok) throw new Error('Error al sincronizar BrainVault');
+            const data = await res.json();
+            if (data?.documents) {
+                setDocuments(data.documents);
+            }
+            return data;
+        } catch (err) {
+            console.error('syncVaultDocuments error:', err);
+            return { error: err.message };
+        }
+    }, []);
+
     const value = {
         apiOnline,
 
@@ -1020,6 +1100,15 @@ export const AppProvider = ({ children }) => {
         // Agents Exports
         agents,
         setAgents,
+
+        // Drive & Documents Exports
+        documents,
+        setDocuments,
+        addDocument,
+        updateDocument,
+        deleteDocument,
+        uploadDocument,
+        syncVaultDocuments,
 
         refreshData: poll
     };

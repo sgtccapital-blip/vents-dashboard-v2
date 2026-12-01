@@ -245,7 +245,7 @@ Cargar: \`${googleFontsUrl(brand)}\`
 - **Iconografía:** ${brand.iconography}
 
 ### Estructura de la web
-
+${brand.web.domain ? `\n**Dominio oficial:** https://${brand.web.domain} — úsalo en bio, captions, CTAs, QR, flyers y firmas; no enlaces a otros dominios para esta marca.\n` : ''}
 ${brand.web.concept}
 
 **Mapa del sitio:** ${brand.web.sitemap.join(' → ')}
